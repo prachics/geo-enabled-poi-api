@@ -3,7 +3,7 @@
 A multi-tenant REST API and map UI for finding points of interest within a radius. Django 5, Django REST Framework, GeoDjango, PostgreSQL 15 + PostGIS 3.
 
 <p align="center">
-  <img src="UI.png" alt="Map UI: a 1 km restaurant search around UCF, with the searched radius outlined and every result inside it" width="900"/>
+  <img src="docs/ui-map.png" alt="Map UI: a 1 km restaurant search around UCF, with the searched radius outlined and every result inside it" width="900"/>
 </p>
 
 ## What it does
@@ -52,6 +52,15 @@ All `/api/pois/` routes need `Authorization: Bearer <key>` (or `X-API-Key`). A m
 - **Upgrading an existing database.** Migration `0003` creates the tenant table and moves existing rows to a `default` tenant, so nothing is lost.
 - **Where the time goes.** On a 100k-row dataset the GIST scan takes about 3 ms; computing exact geodesic distances for the matching rows to return the nearest 100 takes most of the query. Ordering by the KNN operator didn't help.
 - `scripts/bench.sh` (wrk) reproduces load tests; it needs `API_KEY` set to a tenant key. Seed a large dataset with `generate_random_pois --count 100000 --radius-km 50 --tenant bench`.
+
+## Layout
+
+| Path | What is there |
+|---|---|
+| `pois/` | Models (`Tenant`, `PointOfInterest`), views, tenant auth, seed commands, migrations |
+| `geoapi/` | Django settings and URL config |
+| `templates/` | The map UI |
+| `scripts/` | wrk benchmark |
 
 ## Tests
 
