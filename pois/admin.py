@@ -3,7 +3,7 @@ Admin configuration for Point of Interest model.
 """
 from django.contrib import admin
 
-from .models import PointOfInterest
+from .models import PointOfInterest, Tenant
 
 
 @admin.register(PointOfInterest)
@@ -12,8 +12,8 @@ class PointOfInterestAdmin(admin.ModelAdmin):
     Admin interface for Point of Interest with map display.
     """
 
-    list_display = ("name", "category", "rating", "created_at", "coordinates_display")
-    list_filter = ("category", "rating", "created_at")
+    list_display = ("name", "tenant", "category", "rating", "created_at", "coordinates_display")
+    list_filter = ("tenant", "category", "rating", "created_at")
     search_fields = ("name", "description", "address")
     readonly_fields = ("created_at", "updated_at")
 
@@ -33,3 +33,9 @@ class PointOfInterestAdmin(admin.ModelAdmin):
         return "No coordinates"
 
     coordinates_display.short_description = "Coordinates"
+
+
+@admin.register(Tenant)
+class TenantAdmin(admin.ModelAdmin):
+    list_display = ("slug", "name", "is_active", "created_at")
+    readonly_fields = ("api_key", "created_at")

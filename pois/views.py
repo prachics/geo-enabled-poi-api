@@ -9,6 +9,7 @@ from django.contrib.gis.measure import D
 from django.core.cache import cache
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import cache_page
+from django.views.decorators.vary import vary_on_headers
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -32,11 +33,22 @@ class PointOfInterestViewSet(viewsets.ModelViewSet):
             return PointOfInterestCreateSerializer
         return PointOfInterestSerializer
 
+    @property
+    def tenant(self):
+        return self.request.user.tenant
+
     def get_queryset(self):
-        """Optimize queryset with select_related and prefetch_related."""
-        return PointOfInterest.objects.select_related().prefetch_related()
+        """Every query starts from the caller's tenant, so another tenant's rows are not just hidden but unreachable."""
+        return PointOfInterest.objects.filter(tenant=self.tenant)
+
+    def perform_create(self, serializer):
+        # The tenant comes from the API key, never from the request body.
+        serializer.save(tenant=self.tenant)
 
     @method_decorator(cache_page(300))  # Cache for 5 minutes
+    @method_decorator(
+        vary_on_headers("Authorization", "X-API-Key")
+    )  # one tenant's cached search is never served to another
     @action(detail=False, methods=["get"], url_path="pois")
     def radius_search(self, request):
         """
@@ -67,8 +79,10 @@ class PointOfInterestViewSet(viewsets.ModelViewSet):
         center_point = Point(lng, lat, srid=4326)
 
         # The index-backed radius filter narrows the rows before distances are computed and sorted.
-        queryset = PointOfInterest.objects.filter(location__dwithin=(center_point, D(km=radius_km))).annotate(
-            distance=Distance("location", center_point)
+        queryset = (
+            self.get_queryset()
+            .filter(location__dwithin=(center_point, D(km=radius_km)))
+            .annotate(distance=Distance("location", center_point))
         )
 
         # Apply additional filters
@@ -112,11 +126,12 @@ class PointOfInterestViewSet(viewsets.ModelViewSet):
         """Get basic statistics about POIs."""
         from django.db.models import Avg, Count
 
-        stats = PointOfInterest.objects.aggregate(
+        scoped = self.get_queryset()
+        stats = scoped.aggregate(
             total_count=Count("id"), avg_rating=Avg("rating"), category_count=Count("category", distinct=True)
         )
 
-        category_stats = PointOfInterest.objects.values("category").annotate(count=Count("id")).order_by("-count")
+        category_stats = scoped.values("category").annotate(count=Count("id")).order_by("-count")
 
         return Response(
             {
@@ -129,7 +144,7 @@ class PointOfInterestViewSet(viewsets.ModelViewSet):
     def list(self, request, *args, **kwargs):
         """Override list to add performance optimizations."""
         # Add caching for list view
-        cache_key = f"poi_list_{request.query_params}"
+        cache_key = f"poi_list_{self.tenant.pk}_{request.query_params}"
         cached_result = cache.get(cache_key)
 
         if cached_result:

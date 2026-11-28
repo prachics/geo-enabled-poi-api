@@ -10,7 +10,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from pois.models import PointOfInterest
+from pois.models import PointOfInterest, Tenant
 
 
 class PointOfInterestModelTest(TestCase):
@@ -19,6 +19,7 @@ class PointOfInterestModelTest(TestCase):
     def setUp(self):
         """Set up test data."""
         self.poi = PointOfInterest.objects.create(
+            tenant=Tenant.objects.create(name="Acme", slug="acme"),
             name="Test POI",
             category="landmark",
             description="Test description",
@@ -52,25 +53,44 @@ class PointOfInterestAPITest(APITestCase):
         """Set up test POIs with known coordinates."""
         # Radius search responses are cached per URL; a cached response from another test would hide the DB result.
         cache.clear()
+        self.tenant = Tenant.objects.create(name="Acme", slug="acme")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.tenant.api_key}")
         # Create test POIs around NYC
         self.pois = [
             PointOfInterest.objects.create(
-                name="Times Square", category="landmark", location=Point(-74.0060, 40.7580, srid=4326), rating=4.2
+                tenant=self.tenant,
+                name="Times Square",
+                category="landmark",
+                location=Point(-74.0060, 40.7580, srid=4326),
+                rating=4.2,
             ),
             PointOfInterest.objects.create(
-                name="Central Park", category="park", location=Point(-73.9654, 40.7829, srid=4326), rating=4.8
+                tenant=self.tenant,
+                name="Central Park",
+                category="park",
+                location=Point(-73.9654, 40.7829, srid=4326),
+                rating=4.8,
             ),
             PointOfInterest.objects.create(
+                tenant=self.tenant,
                 name="Empire State Building",
                 category="landmark",
                 location=Point(-73.9857, 40.7484, srid=4326),
                 rating=4.4,
             ),
             PointOfInterest.objects.create(
-                name="Brooklyn Bridge", category="landmark", location=Point(-73.9969, 40.7061, srid=4326), rating=4.5
+                tenant=self.tenant,
+                name="Brooklyn Bridge",
+                category="landmark",
+                location=Point(-73.9969, 40.7061, srid=4326),
+                rating=4.5,
             ),
             PointOfInterest.objects.create(
-                name="Metropolitan Museum", category="museum", location=Point(-73.9632, 40.7794, srid=4326), rating=4.7
+                tenant=self.tenant,
+                name="Metropolitan Museum",
+                category="museum",
+                location=Point(-73.9632, 40.7794, srid=4326),
+                rating=4.7,
             ),
         ]
 
@@ -207,10 +227,16 @@ class PointOfInterestAPITest(APITestCase):
         """Regression: the radius must be applied in meters, so a point 50 km away is not in a 5 km search."""
         center_lat, center_lng = 28.5383, -81.3792  # Orlando, away from the NYC fixtures
         PointOfInterest.objects.create(
-            name="Near (~1 km)", category="park", location=Point(center_lng, center_lat + 0.009, srid=4326)
+            tenant=self.tenant,
+            name="Near (~1 km)",
+            category="park",
+            location=Point(center_lng, center_lat + 0.009, srid=4326),
         )
         PointOfInterest.objects.create(
-            name="Far (~50 km)", category="park", location=Point(center_lng, center_lat + 0.45, srid=4326)
+            tenant=self.tenant,
+            name="Far (~50 km)",
+            category="park",
+            location=Point(center_lng, center_lat + 0.45, srid=4326),
         )
         url = reverse("pointofinterest-radius-search")
 
@@ -245,6 +271,8 @@ class PointOfInterestPerformanceTest(APITestCase):
     def setUp(self):
         """Set up many POIs for performance testing."""
         cache.clear()
+        self.tenant = Tenant.objects.create(name="Acme", slug="acme")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.tenant.api_key}")
         # Create 100 random POIs for performance testing
         import random
 
@@ -253,6 +281,7 @@ class PointOfInterestPerformanceTest(APITestCase):
             lng = random.uniform(-74.2591, -73.7004)
 
             PointOfInterest.objects.create(
+                tenant=self.tenant,
                 name=f"Performance Test POI {i}",
                 category=random.choice(["landmark", "park", "museum", "restaurant"]),
                 location=Point(lng, lat, srid=4326),

@@ -7,7 +7,7 @@ import random
 from django.contrib.gis.geos import Point
 from django.core.management.base import BaseCommand
 
-from pois.models import PointOfInterest
+from pois.models import PointOfInterest, Tenant
 
 
 class Command(BaseCommand):
@@ -15,6 +15,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--count", type=int, default=100, help="Number of POIs to generate (default: 100)")
+        parser.add_argument("--tenant", default="demo", help="Tenant slug that owns the POIs (created if missing)")
         parser.add_argument(
             "--center-lat", type=float, default=40.7580, help="Center latitude (default: 40.7580 - NYC)"
         )
@@ -27,6 +28,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         count = options["count"]
+        tenant = Tenant.for_slug(options["tenant"])
         center_lat = options["center_lat"]
         center_lng = options["center_lng"]
         radius_km = options["radius_km"]
@@ -192,6 +194,7 @@ class Command(BaseCommand):
 
             batch.append(
                 PointOfInterest(
+                    tenant=tenant,
                     name=name,
                     category=category,
                     description=description,

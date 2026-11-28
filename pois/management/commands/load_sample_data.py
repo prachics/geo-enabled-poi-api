@@ -8,7 +8,7 @@ import random
 from django.contrib.gis.geos import Point
 from django.core.management.base import BaseCommand
 
-from pois.models import PointOfInterest
+from pois.models import PointOfInterest, Tenant
 
 
 class Command(BaseCommand):
@@ -17,16 +17,18 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--csv-file", type=str, help="Path to CSV file with POI data")
         parser.add_argument("--count", type=int, default=50, help="Number of random POIs to generate if no CSV file")
+        parser.add_argument("--tenant", default="demo", help="Tenant slug that owns the POIs (created if missing)")
         parser.add_argument("--clear", action="store_true", help="Clear existing POI data before loading")
 
     def handle(self, *args, **options):
         csv_file = options.get("csv_file")
         count = options.get("count")
         clear = options.get("clear")
+        self.tenant = Tenant.for_slug(options["tenant"])
 
         if clear:
             self.stdout.write("Clearing existing POI data...")
-            PointOfInterest.objects.all().delete()
+            PointOfInterest.objects.filter(tenant=self.tenant).delete()
             self.stdout.write(self.style.SUCCESS("Existing data cleared"))
 
         if csv_file and os.path.exists(csv_file):
@@ -52,6 +54,7 @@ class Command(BaseCommand):
 
                     # Create POI
                     poi, created = PointOfInterest.objects.get_or_create(
+                        tenant=self.tenant,
                         name=row.get("name", "Unknown"),
                         location=location,
                         defaults={
@@ -174,6 +177,7 @@ class Command(BaseCommand):
             location = Point(lng, lat, srid=4326)
 
             poi, created = PointOfInterest.objects.get_or_create(
+                tenant=self.tenant,
                 name=landmark["name"],
                 location=location,
                 defaults={
@@ -204,6 +208,7 @@ class Command(BaseCommand):
                 rating = round(random.uniform(3.0, 5.0), 1)
 
                 PointOfInterest.objects.create(
+                    tenant=self.tenant,
                     name=name,
                     category=category,
                     description=description,

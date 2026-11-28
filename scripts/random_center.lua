@@ -14,5 +14,6 @@ end
 function request()
   local lat = 40.7580 + (math.random() - 0.5) * 0.04
   local lng = -74.0060 + (math.random() - 0.5) * 0.05
-  return wrk.format("GET", string.format("/api/pois/pois/?lat=%.6f&lng=%.6f&radius_km=%s", lat, lng, radius))
+  return wrk.format("GET", string.format("/api/pois/pois/?lat=%.6f&lng=%.6f&radius_km=%s", lat, lng, radius),
+    {["Authorization"] = "Bearer " .. os.getenv("API_KEY")})
 end
