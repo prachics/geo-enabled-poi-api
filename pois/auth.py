@@ -1,4 +1,4 @@
-"""Tenant authentication: an API key identifies exactly one tenant, and everything the request touches is scoped to it."""
+"""Tenant authentication: an API key identifies one tenant, and everything the request touches is scoped to it."""
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from rest_framework import authentication, exceptions
